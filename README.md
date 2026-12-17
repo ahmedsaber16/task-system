@@ -17,8 +17,8 @@ graph LR
 
 | Service | Port | Responsibility | Database |
 |---------|------|----------------|----------|
-| user-service | 8081 | Registration, login, issues JWT tokens | user-db (MySQL) |
-| task-service | 8082 | Task CRUD, assigning tasks to users | task-db (MySQL) |
+| user-service | 8085 | Registration, login, issues JWT tokens | user-db (MySQL) |
+| task-service | 8086 | Task CRUD, assigning tasks to users | task-db (MySQL) |
 
 ## Design decisions
 
@@ -39,7 +39,7 @@ graph LR
 docker compose up -d --build
 ```
 
-3. user-service is on `http://localhost:8081`, task-service on `http://localhost:8082`.
+3. user-service is on `http://localhost:8085`, task-service on `http://localhost:8086`.
 
 To stop: `docker compose down` (add `-v` to also delete the databases).
 
