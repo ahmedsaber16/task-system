@@ -1,66 +1,70 @@
-# Task Management System (Microservices)
+# Task System (Microservices)
 
-A microservices-based backend system for managing users and tasks, built with **Java**, **Spring Boot**, **Spring Security (JWT)**, **MySQL**, and **Docker Compose**.
+A small microservices system built with Spring Boot. User management and task management are two independent services, each with its own MySQL database, and everything runs together with Docker Compose.
 
-## Architecture & Resilience Highlights
+## Architecture
 
-- **Service Decomposition:** Split into `user-service` and `task-service` following a **Database-per-Service** pattern (`userdb` and `taskdb`).
-- **Synchronous Communication:** `task-service` communicates with `user-service` using `RestClient` with JWT header propagation and connection timeout handling.
-- **Fault Tolerance by Operation:**
-  - **Task Assignment (`PUT /api/tasks/assign/{taskId}/{userId}`):** Strictly validates user existence; returns `503 Service Unavailable` if `user-service` is down or `404 Not Found` if the user does not exist.
-  - **Task Retrieval (`GET`):** Degrades gracefully if user lookup fails—returns `"unavailable"` when `user-service` is unreachable, `"unknown user"` when the assigned user is not found, or `"unassigned"` when no user is assigned.
-- **Centralized Error Handling:** Unified `@RestControllerAdvice` (`GlobalExceptionHandler`) returning consistent `ApiResponse` payloads.
-
-## Tech Stack
-
-- **Backend:** Java, Spring Boot, Spring Security (JWT), Spring Data JPA, Bean Validation
-- **Databases:** MySQL 8.4 (separate databases per service)
-- **Containerization:** Docker & Docker Compose
-- **Testing:** JUnit, Mockito
-
-## Project Structure
-
-```text
-.
-├── user-service/
-│   ├── Dockerfile
-│   └── ...
-├── task-service/
-│   ├── Dockerfile
-│   └── ...
-├── docker-compose.yml
-├── .env.example
-└── README.md
+```mermaid
+graph LR
+    Client[Client / Postman] --> US[user-service :8081]
+    Client --> TS[task-service :8082]
+    TS -->|REST| US
+    US --> UDB[(user-db)]
+    TS --> TDB[(task-db)]
 ```
 
-## How to Run
+## Services
+
+| Service | Port | Responsibility | Database |
+|---------|------|----------------|----------|
+| user-service | 8081 | Registration, login, issues JWT tokens | user-db (MySQL) |
+| task-service | 8082 | Task CRUD, assigning tasks to users | task-db (MySQL) |
+
+## Design decisions
+
+- **Database per service.** The task service stores only `assignedUserId`, not a foreign key to a user table, because users live in another database.
+- **JWT across services.** The user service issues the token. Both services share the same secret, so the task service validates tokens locally without calling the user service.
+- **Service-to-service calls.** The task service calls the user service with `RestClient`, forwarding the caller's token, with a 2s connect timeout and a 3s read timeout.
+- **Failure handling.**
+  - Reading a task still works when the user service is down (`assignedUserName` becomes `unavailable`).
+  - Assigning a task returns `503` when the user service is down, because the user cannot be verified.
+  - Assigning to a user that does not exist returns `404`.
+
+## Run it
+
+1. Copy `.env.example` to `.env` and set your own values.
+2. Start everything:
 
 ```bash
-git clone [https://github.com/ahmedsaber16/task-system.git](https://github.com/ahmedsaber16/task-system.git)
-cd task-system
-cp .env.example .env
 docker compose up -d --build
 ```
 
-Services run on:
-- `user-service`: `http://localhost:8085`
-- `task-service`: `http://localhost:8086`
+3. user-service is on `http://localhost:8081`, task-service on `http://localhost:8082`.
 
-## Main Endpoints
+To stop: `docker compose down` (add `-v` to also delete the databases).
 
-| Service | Method | Endpoint | Description |
-|---------|--------|----------|-------------|
-| User | POST | `/users/create` | Register a new user |
-| User | POST | `/users/login` | Login, returns a token |
-| User | GET | `/api/users/userId/{id}` | Get user by ID |
-| Task | GET | `/api/tasks/allTasks` | Get all tasks |
-| Task | POST | `/api/tasks/create` | Create a task |
-| Task | PUT | `/api/tasks/update/{id}` | Update a task |
-| Task | DELETE | `/api/tasks/delete/{id}` | Delete a task |
-| Task | PUT | `/api/tasks/assign/{taskId}/{userId}` | Assign task to user |
+## Main endpoints
 
-All endpoints except register/login require a JWT token:
+**user-service**
 
-```http
-Authorization: Bearer <token>
-```
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /users/create | Register a user |
+| POST | /users/login | Login, returns a JWT |
+
+**task-service** (all require `Authorization: Bearer <token>`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | /api/tasks/create | Create a task |
+| GET | /api/tasks/allTasks | List all tasks |
+| GET | /api/tasks/{id} | Get a task |
+| PUT | /api/tasks/update/{id} | Update a task |
+| DELETE | /api/tasks/delete/{id} | Delete a task |
+| GET | /api/tasks/status/{status} | Filter by status |
+| PUT | /api/tasks/assign/{taskId}/{userId} | Assign a task to a user |
+| GET | /api/tasks/user/{id} | Tasks assigned to a user |
+
+## Tech stack
+
+Java, Spring Boot, Spring Security (JWT), Spring Data JPA, MySQL, Docker, Docker Compose.
