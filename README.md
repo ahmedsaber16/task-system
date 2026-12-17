@@ -6,8 +6,8 @@ A small microservices system built with Spring Boot. User management and task ma
 
 ```mermaid
 graph LR
-    Client[Client / Postman] --> US[user-service :8081]
-    Client --> TS[task-service :8082]
+    Client[Client / Postman] --> US[user-service :8085]
+    Client --> TS[task-service :8086]
     TS -->|REST| US
     US --> UDB[(user-db)]
     TS --> TDB[(task-db)]
